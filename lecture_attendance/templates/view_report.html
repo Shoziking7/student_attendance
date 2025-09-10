@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Reports - Attendance System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .card {
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            border: none;
+            border-radius: 10px;
+        }
+        .stats-card {
+            transition: transform 0.2s;
+        }
+        .stats-card:hover {
+            transform: translateY(-5px);
+        }
+        .attendance-chart {
+            height: 300px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/dashboard">Attendance System</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/dashboard">Dashboard</a>
+                <a class="nav-link" href="/register_student">Register Student</a>
+                <a class="nav-link" href="/attendance">Take Attendance</a>
+                <a class="nav-link" href="/view_students">View Students</a>
+                <a class="nav-link" href="/view_attendance">View Attendance</a>
+                <a class="nav-link active" href="/view_report">Reports</a>
+                <a class="nav-link" href="/logout">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5">
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h2>Attendance Reports</h2>
+                    <span class="text-muted">Generated on: {{ current_date }}</span>
+                </div>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Report Filters -->
+        <div class="card mb-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">Report Filters</h5>
+            </div>
+            <div class="card-body">
+                <form method="GET" class="row g-3">
+                    <div class="col-md-3">
+                        <label for="start_date" class="form-label">Start Date</label>
+                        <input type="date" class="form-control" id="start_date" name="start_date" value="{{ start_date }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="end_date" class="form-label">End Date</label>
+                        <input type="date" class="form-control" id="end_date" name="end_date" value="{{ end_date }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="class_filter" class="form-label">Class</label>
+                        <select class="form-select" id="class_filter" name="class_filter">
+                            <option value="">All Classes</option>
+                            <option value="ICT101" {% if class_filter == 'ICT101' %}selected{% endif %}>ICT101</option>
+                            <option value="MATH202" {% if class_filter == 'MATH202' %}selected{% endif %}>MATH202</option>
+                            <option value="PHYS103" {% if class_filter == 'PHYS103' %}selected{% endif %}>PHYS103</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">&nbsp;</label>
+                        <div>
+                            <button type="submit" class="btn btn-primary">Generate Report</button>
+                            <a href="/view_report" class="btn btn-secondary">Reset</a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Statistics Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="card stats-card bg-primary text-white">
+                    <div class="card-body text-center">
+                        <i class="bi bi-people-fill fs-1 mb-2"></i>
+                        <h5>Total Students</h5>
+                        <h2>{{ total_students }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card stats-card bg-success text-white">
+                    <div class="card-body text-center">
+                        <i class="bi bi-check-circle-fill fs-1 mb-2"></i>
+                        <h5>Present Today</h5>
+                        <h2>{{ present_today }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card stats-card bg-warning text-white">
+                    <div class="card-body text-center">
+                        <i class="bi bi-x-circle-fill fs-1 mb-2"></i>
+                        <h5>Absent Today</h5>
+                        <h2>{{ absent_today }}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card stats-card bg-info text-white">
+                    <div class="card-body text-center">
+                        <i class="bi bi-percent fs-1 mb-2"></i>
+                        <h5>Attendance Rate</h5>
+                        <h2>{{ attendance_rate }}%</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Attendance Summary -->
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">Attendance Summary ({{ start_date }} to {{ end_date }})</h5>
+            </div>
+            <div class="card-body">
+                {% if attendance_summary %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Class</th>
+                                    <th>Present</th>
+                                    <th>Absent</th>
+                                    <th>Attendance Rate</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in attendance_summary %}
+                                    <tr>
+                                        <td>{{ record[0] }}</td>
+                                        <td>{{ record[1] }}</td>
+                                        <td>{{ record[2] }}</td>
+                                        <td>{{ record[3] }}</td>
+                                        <td>
+                                            <span class="badge bg-{% if record[4] >= 80 %}success{% elif record[4] >= 60 %}warning{% else %}danger{% endif %}">
+                                                {{ record[4] }}%
+                                            </span>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <p class="text-muted">No attendance records found for the selected period.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Student-wise Report -->
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">Student-wise Attendance Report</h5>
+            </div>
+            <div class="card-body">
+                {% if student_reports %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Student ID</th>
+                                    <th>Name</th>
+                                    <th>Total Present</th>
+                                    <th>Total Absent</th>
+                                    <th>Attendance %</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for student in student_reports %}
+                                    <tr>
+                                        <td>{{ student[0] }}</td>
+                                        <td>{{ student[1] }}</td>
+                                        <td>{{ student[2] }}</td>
+                                        <td>{{ student[3] }}</td>
+                                        <td>
+                                            <span class="badge bg-{% if student[4] >= 80 %}success{% elif student[4] >= 60 %}warning{% else %}danger{% endif %}">
+                                                {{ student[4] }}%
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if student[4] >= 80 %}
+                                                <span class="badge bg-success">Good</span>
+                                            {% elif student[4] >= 60 %}
+                                                <span class="badge bg-warning">Average</span>
+                                            {% else %}
+                                                <span class="badge bg-danger">Poor</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <p class="text-muted">No student attendance data available.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="text-center mt-4">
+            <a href="/dashboard" class="btn btn-secondary">Back to Dashboard</a>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
